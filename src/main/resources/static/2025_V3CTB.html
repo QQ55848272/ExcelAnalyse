@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CTB文件上传和提交解析配置</title>
+    <style>
+        /* 页面整体样式 */
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center; /* 水平居中 */
+            align-items: center; /* 垂直居中 */
+            height: 100vh; /* 使页面高度为视口高度 */
+            margin: 0;
+            background-color: #f0f0f0; /* 页面背景色灰色 */
+        }
+
+        /* 父级容器，控制表单在同一列 */
+        .form-wrapper {
+            width: 60%;
+            padding: 20px;
+            background-color: #ffffff; /* 背景色白色 */
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column; /* 垂直排列 */
+            gap: 20px; /* 表单间距 */
+        }
+
+        #fileUploadForm > label {
+            width: 20%;
+        }
+
+        #fileUploadForm > input {
+            width: 40%;
+        }
+
+        #fileUploadForm > button {
+            width: 40%;
+        }
+
+        h1 {
+            text-align: center; /* 标题居中 */
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+
+        /* 配置表单分为两列布局 */
+        .form-container {
+            display: flex;
+            gap: 30px; /* 列之间的间距 */
+            justify-content: space-between;
+        }
+
+        .form-column {
+            flex: 1; /* 每列占据相同宽度 */
+        }
+
+        .form-item {
+            display: flex;
+            align-items: center; /* 垂直居中对齐 */
+            margin-bottom: 12px;
+        }
+
+        .form-item > label {
+            width: 180px; /* 固定 label 宽度 */
+            font-size: 14px;
+        }
+
+        .form-item > input {
+            width: 100%; /* 输入框宽度填满父元素 */
+            max-width: 300px; /* 最大宽度限制 */
+            padding: 10px;
+            margin: 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background-color: #f0f0f0; /* 输入框背景色 */
+        }
+
+        input[readonly] {
+            background-color: #e0e0e0; /* 禁用的输入框背景色 */
+        }
+
+        button {
+            padding: 8px 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        button[disabled] {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+
+        button:hover:not([disabled]) {
+            background-color: #45a049;
+        }
+
+        .loading {
+            display: none;
+            margin-top: 10px;
+            font-size: 16px;
+            color: #007BFF;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            margin: 10px auto;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 2s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        hr {
+            margin: 20px 0;
+        }
+
+        /* 文件上传按钮样式 */
+        .file-upload-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .file-upload-container input[type="file"] {
+            padding: 6px;
+            border-radius: 4px;
+            background-color: #f0f0f0;
+            border: 1px solid #ccc;
+        }
+
+        .file-upload-container button {
+            width: 100%;
+            max-width: 400px;
+        }
+    </style>
+    <script>
+        // 页面加载时获取配置数据并填充表单
+        function fetchDataAndPopulateForm() {
+            /*fetch('https://bi.luxsan-ict.com/webroot/decision/ExcelAnalyse/api/ctb/maxVersion')*/
+            fetch('http://localhost:8080/api/ctb/maxVersion')
+                .then(response => response.json())
+                .then(data => {
+                    console.log(data);
+                    // 自动填充表单字段，并禁用“版本名称”和“文件名称”输入框
+                    document.getElementById('configVersion').value = data.configVersion;
+                    document.getElementById('fileName').value = data.fileName;
+                    document.getElementById('startVersionRow').value = data.startVersionRow;
+                    document.getElementById('startVersionColumn').value = data.startVersionColumn;
+                    document.getElementById('startValueColumn').value = data.startValueColumn;
+                    document.getElementById('endValueColumn').value = data.endValueColumn;
+                    // 禁用“版本名称”和“文件名称”输入框，使其无法被编辑
+                    document.getElementById('configVersion').readOnly = true;
+                    document.getElementById('fileName').readOnly = true;
+                })
+                .catch(error => console.error('Error fetching data:', error));
+        }
+
+        // 文件上传接口
+        function uploadFile(event) {
+            event.preventDefault();
+            const uploadButton = document.getElementById('uploadButton');
+            const loadingIndicator = document.getElementById('uploadLoading');
+            const fileInput = document.getElementById('fileInput');
+
+            // 禁用上传按钮并显示加载指示器
+            uploadButton.disabled = true;
+            loadingIndicator.classList.add('active');
+            loadingIndicator.innerHTML = '正在上传文件...';
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            /*fetch('https://bi.luxsan-ict.com/webroot/decision/ExcelAnalyse/api/ctb/upload', {*/
+            fetch('http://localhost:8080/api/ctb/upload', {
+                method: 'POST',
+                body: formData,
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === "success") {
+                        document.getElementById('fileName').value = data.fileName;
+                        document.getElementById('configVersion').value = data.configVersion;
+                        alert(data.message)
+                    } else {
+                        alert(data.message);
+                    }
+                })
+                .catch(error => {
+                    alert(error.message);
+                    console.error(error);
+                })
+                .finally(() => {
+                    // 恢复按钮状态
+                    uploadButton.disabled = false;
+                    loadingIndicator.classList.remove('active');
+                    loadingIndicator.innerHTML = '';
+                });
+        }
+
+        // 提交配置接口
+        function submitList(event) {
+            event.preventDefault();
+            const submitButton = document.getElementById('submitButton');
+            const loadingIndicator = document.getElementById('submitLoading');
+
+            // 检查输入框是否为空
+            const requiredInputs = document.querySelectorAll('.form-item input[required]');
+            let missingFields = [];
+            requiredInputs.forEach(input => {
+                if (input.value.trim() === "") {
+                    missingFields.push(input.previousElementSibling.textContent.trim());
+                }
+            });
+
+            if (missingFields.length > 0) {
+                alert("以下输入框不能为空：\n" + missingFields.join("\n"));
+                return; // 如果有空值，阻止提交
+            }
+
+            // 禁用提交按钮并显示加载指示器
+            submitButton.disabled = true;
+            loadingIndicator.classList.add('active');
+            loadingIndicator.innerHTML = '正在提交配置...';
+
+            const formJSON = {
+                configVersion: document.getElementById('configVersion').value,
+                fileName: document.getElementById('fileName').value,
+                startVersionColumn: document.getElementById('startVersionColumn').value,
+                startVersionRow: document.getElementById('startVersionRow').value,
+                startValueColumn: document.getElementById('startValueColumn').value,
+                endValueColumn: document.getElementById('endValueColumn').value,
+                employeeId:document.getElementById('employeeId').value,
+            }
+            console.log('=============',JSON.stringify(formJSON))
+            /*fetch('https://bi.luxsan-ict.com/webroot/decision/ExcelAnalyse/api/ctb/process', {*/
+            fetch('http://localhost:8080/api/ctb/process', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(formJSON),
+            })
+                .then(response => {
+                    if (!response.ok) {
+                        return response.json().then(errorData => {
+                            throw new Error(`Error: ${errorData.message || '未知错误'}`);
+                        });
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    alert(data.message);
+                    console.log(data);
+                })
+                .catch(error => {
+                    alert('配置提交失败');
+                    console.error('Error details:', error.message);
+                })
+                .finally(() => {
+                    submitButton.disabled = false;
+                    loadingIndicator.classList.remove('active');
+                    loadingIndicator.innerHTML = '';
+                });
+        }
+        window.onload = fetchDataAndPopulateForm;
+    </script>
+</head>
+<body>
+
+<!-- 主容器 -->
+<div class="form-wrapper">
+    <!-- 文件上传表单 -->
+    <div class="file-upload-container">
+        <h1>文件上传</h1>
+        <form id="fileUploadForm" onsubmit="uploadFile(event)">
+            <label for="fileInput">选择文件上传：</label>
+            <input type="file" id="fileInput" name="file" required>
+            <button id="uploadButton" type="submit">上传文件</button>
+            <div id="uploadLoading" class="loading">
+                <div class="spinner"></div>
+                <span>正在上传...</span>
+            </div>
+        </form>
+    </div>
+
+    <hr>
+
+    <!-- 配置提交表单 -->
+    <h1>解析文件</h1>
+    <div class="form-container">
+        <div class="form-column">
+            <!-- 左列前3个输入框 -->
+            <div class="form-item">
+                <label for="configVersion">配置版本:</label>
+                <input type="text" id="configVersion" name="configVersion" required readonly>
+            </div>
+            <div class="form-item">
+                <label for="fileName">文件名:</label>
+                <input type="text" id="fileName" name="fileName" required readonly>
+            </div>
+            <div class="form-item">
+                <label for="startVersionColumn">Sheet开始读取列号:</label>
+                <input type="text" id="startVersionColumn" name="startVersionColumn" required>
+            </div>
+            <div class="form-item">
+                <label for="employeeId">创建人工号:</label>
+                <input type="text" id="employeeId" name="employeeId" placeholder="请输入工号" required>
+            </div>
+        </div>
+
+        <div class="form-column">
+            <!-- 右列后3个输入框 -->
+            <div class="form-item">
+                <label for="startVersionRow">Sheet开始读取行号:</label>
+                <input type="number" id="startVersionRow" name="startVersionRow" required>
+            </div>
+            <div class="form-item">
+                <label for="startValueColumn">值读取开始列号:</label>
+                <input type="text" id="startValueColumn" name="startValueColumn" required>
+            </div>
+            <div class="form-item">
+                <label for="endValueColumn">值读取结束列号:</label>
+                <input type="text" id="endValueColumn" name="endValueColumn" required>
+            </div>
+        </div>
+    </div>
+
+    <button id="submitButton" type="submit" onclick="submitList(event)">提交配置</button>
+    <div id="submitLoading" class="loading">
+        <div class="spinner"></div>
+        <span>正在解析文件...</span>
+    </div>
+</div>
+
+</body>
+</html>

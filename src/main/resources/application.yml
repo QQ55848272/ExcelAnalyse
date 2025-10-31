@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://10.190.27.120:8432/high
+    username: brant
+    password: brant123
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none # 自动更新表结构，可改为 validate 或 none
+    show-sql: true # 输出 SQL 语句
+
+#  file:
+#    upload-dir: D:/uploads # 文件存储路径
+
+  servlet:
+    multipart:
+      max-file-size: 10MB  #限制文件大小
+      max-request-size: 10MB
+
+
+
+
